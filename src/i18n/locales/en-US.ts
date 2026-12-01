@@ -28,6 +28,7 @@ export default {
     rollingMessage: "The numbers are tumbling…",
     resultMessage: "D{dice} landed on {result}.",
     readyMessage: "Your next roll is one click away.",
+    clickDiceHint: "You can also click the die to roll",
     currentDie: "Current die · {dice}",
     range: "Range {min}–{max}",
     footerTagline: "Built for critical hits, tough choices, and everything in between.",

@@ -28,6 +28,7 @@ export default {
     rollingMessage: "数字正在翻滚…",
     resultMessage: "D{dice} 掷出了 {result} 点。",
     readyMessage: "下一次投掷，只需轻轻一点。",
+    clickDiceHint: "也可以直接点击骰子投掷",
     currentDie: "当前骰子 · {dice}",
     range: "范围 {min}–{max}",
     footerTagline: "为暴击、艰难抉择和所有未知时刻而造。",

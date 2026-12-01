@@ -89,7 +89,7 @@ export default function Home() {
             </div>
 
             <div className="flex flex-1 flex-col items-center justify-center gap-5 py-8">
-              <DiceVisual diceType={diceType} value={displayValue} isRolling={isRolling} />
+              <DiceVisual diceType={diceType} value={displayValue} isRolling={isRolling} onRoll={roll} />
               <ResultDisplay result={result} isRolling={isRolling} />
               <p className="min-h-5 text-center text-sm text-[var(--muted)]" aria-live="polite">
                 {isRolling
@@ -97,6 +97,10 @@ export default function Home() {
                   : result !== null
                     ? t("common.resultMessage", { dice: `D${diceType}`, result })
                     : t("common.readyMessage")}
+              </p>
+              <p className="flex items-center gap-1.5 text-xs text-[var(--muted)]">
+                <Icon name="sparkles" size={12} className="text-[var(--accent)]" />
+                {t("common.clickDiceHint")}
               </p>
             </div>
 
