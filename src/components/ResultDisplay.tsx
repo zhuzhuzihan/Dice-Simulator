@@ -1,54 +1,28 @@
-import { cn } from '@/lib/utils';
-import { useI18n } from '@/i18n/useI18n';
-import { getDiceColor } from '@/lib/diceUtils';
+import { Icon } from "@/components/ui/Icon";
+import { useI18n } from "@/i18n/useI18n";
+import { cn } from "@/lib/utils";
 
-type ResultDisplayProps = {
+interface ResultDisplayProps {
   result: number | null;
-  history: Record<4 | 6 | 16 | 20, number[]>;
-  diceType: 4 | 6 | 16 | 20;
-};
+  isRolling: boolean;
+}
 
-export default function ResultDisplay({ result, history, diceType }: ResultDisplayProps) {
+export function ResultDisplay({ result, isRolling }: ResultDisplayProps) {
   const { t } = useI18n();
-  
-  const diceColor = getDiceColor(diceType);
+  const state = isRolling ? "rolling" : result !== null ? "result" : "ready";
 
   return (
-    <div className="w-full max-w-md">
-      <div className="flex flex-col items-center gap-4">
-        {result !== null && (
-          <div 
-            className="text-6xl font-orbitron font-bold text-center animate-bounce"
-            style={{ color: diceColor }}
-          >
-            {result}
-          </div>
+    <div className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.18em]">
+      <span
+        className={cn(
+          "h-1.5 w-1.5 rounded-full",
+          state === "rolling" ? "animate-pulse bg-amber-400" : state === "result" ? "bg-emerald-400" : "bg-[var(--muted)]",
         )}
-
-        {history[diceType].length > 0 && (
-          <div className="w-full bg-[#1E1E1E]/50 rounded-lg p-4 border border-[#00F5FF]/20">
-            <h3 className="text-lg font-orbitron mb-2 text-center text-[#00F5FF]">{t('common.recentRolls')}</h3>
-            <div className="flex justify-center gap-2">
-              {history[diceType].map((roll, index) => (
-                <div 
-                  key={`${roll}-${index}`}
-                  className={cn(
-                    "w-10 h-10 rounded-full flex items-center justify-center",
-                    "font-orbitron font-bold",
-                    "border"
-                  )}
-                  style={{ 
-                    color: diceColor,
-                    borderColor: diceColor 
-                  }}
-                >
-                  {roll}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
+      />
+      <span className={state === "result" ? "text-[var(--accent)]" : "text-[var(--muted)]"}>
+        {t(`common.status.${state}`)}
+      </span>
+      {state === "result" && <Icon name="sparkles" size={13} className="text-[var(--accent)]" />}
     </div>
   );
 }

@@ -1,285 +1,168 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { cn } from '@/lib/utils';
-import { DEFAULT_SETTINGS } from '@/lib/diceUtils';
-import { useI18n } from '@/i18n/useI18n';
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
+import { SettingSection } from "@/components/settings/SettingSection";
+import { SegmentedControl } from "@/components/settings/SegmentedControl";
+import { Icon } from "@/components/ui/Icon";
+import { useSettings } from "@/context/SettingsContext";
+import { useI18n } from "@/i18n/useI18n";
+import { cn } from "@/lib/utils";
+import type { ButtonAnimation, EasingType } from "@/types/dice";
 
-type SettingsType = typeof DEFAULT_SETTINGS;
+type Locale = "zh-CN" | "en-US";
 
 export default function Settings() {
-  const navigate = useNavigate();
   const { t, locale, setLocale } = useI18n();
-
-  const [settings, setSettings] = useState<SettingsType>(() => {
-    const savedSettings = localStorage.getItem('diceSettings');
-    return savedSettings ? JSON.parse(savedSettings) : DEFAULT_SETTINGS;
-  });
-  const [rollDuration, setRollDuration] = useState<string | number>(settings.rollDuration);
-  const [durationError, setDurationError] = useState('');
+  const { settings, updateSettings, resetSettings } = useSettings();
+  const [durationInput, setDurationInput] = useState(String(settings.rollDuration));
+  const [durationError, setDurationError] = useState(false);
 
   useEffect(() => {
-    const newSettings: SettingsType = {
-      ...settings,
-      rollDuration: typeof rollDuration === 'string' ? 
-                   (rollDuration === '' ? DEFAULT_SETTINGS.rollDuration : parseInt(rollDuration)) : 
-                   rollDuration
-    };
-    localStorage.setItem('diceSettings', JSON.stringify(newSettings));
-  }, [settings, rollDuration]);
+    setDurationInput(String(settings.rollDuration));
+  }, [settings.rollDuration]);
 
-  const handleButtonAnimationChange = (value: 'move' | 'hide') => {
-    setSettings(prev => ({ ...prev, buttonAnimation: value }));
-  };
-
-  const handleDurationChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    
-    if (!value) {
-      setDurationError('');
-      setRollDuration('');
+  const commitDuration = (rawValue: string) => {
+    if (rawValue.trim() === "") {
+      setDurationError(true);
       return;
     }
 
-    const num = parseInt(value);
-    if (isNaN(num) || num < 1 || num > 10) {
-      setDurationError(t('errors.invalidInteger'));
+    const value = Number(rawValue);
+    if (!Number.isInteger(value) || value < 1 || value > 10) {
+      setDurationError(true);
       return;
     }
 
-    setDurationError('');
-    setRollDuration(num);
-  };
-
-  const handleDurationBlur = () => {
-    if (!rollDuration) {
-      setDurationError(t('errors.enterRollTime'));
-    }
-  };
-
-  const handleLanguageChange = (lang: 'zh-CN' | 'en-US') => {
-    setLocale(lang);
-  };
-
-  const handleEasingTypeChange = (easingType: SettingsType['easingType']) => {
-    setSettings(prev => ({ ...prev, easingType }));
+    setDurationError(false);
+    setDurationInput(String(value));
+    updateSettings({ rollDuration: value });
   };
 
   return (
-    <div className={cn(
-      "min-h-screen bg-[#121212] text-white",
-      "bg-[url('@/assets/images/grid-pattern.png')] bg-repeat",
-      "relative overflow-hidden"
-    )}>
-      <div className="absolute inset-0 border-4 border-transparent rounded-lg pointer-events-none">
-        <div className="absolute inset-0 rounded-lg shadow-[0_0_20px_5px_rgba(0,245,255,0.3)] mix-blend-screen"></div>
-      </div>
-
-      <div className="container mx-auto px-4 py-8 h-full flex flex-col">
-        <button
-          onClick={() => navigate('/')}
-          className={cn(
-            "self-start mb-8 px-4 py-2 rounded-lg font-orbitron",
-            "bg-[#1E1E1E] hover:bg-[#00F5FF]/10",
-            "transition-all duration-300",
-            "flex items-center gap-2"
-          )}
-        >
-          <i className="fas fa-arrow-left"></i> {t('common.back')}
-        </button>
-
-        <h1 className="text-3xl font-orbitron mb-8 text-center bg-clip-text text-transparent bg-gradient-to-r from-[#00F5FF] to-[#00FF9D]">
-          {t('common.settings')}
-        </h1>
-
-        <div className="max-w-md mx-auto w-full space-y-8">
-          {/* Language selection */}
-          <motion.div 
-            whileHover={{ scale: 1.02 }}
-            className={cn(
-              "p-6 rounded-xl bg-[#1E1E1E]/80 backdrop-blur-sm",
-              "border border-[#00F5FF]/20 hover:border-[#00F5FF]/40",
-              "transition-all duration-300"
-            )}
-          >
-            <div className="space-y-4">
-              <div>
-                <h3 className="font-orbitron text-lg text-[#00F5FF]">{t('common.language')}</h3>
-                <p className="text-gray-400">{t('common.chooseLanguage')}</p>
-              </div>
-              <div className="flex flex-col gap-3">
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input 
-                    type="radio" 
-                    name="language" 
-                    value="zh-CN" 
-                    checked={locale === 'zh-CN'}
-                    onChange={() => handleLanguageChange('zh-CN')}
-                    className="accent-[#00F5FF]"
-                  />
-                  <span>中文</span>
-                </label>
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input 
-                    type="radio" 
-                    name="language" 
-                    value="en-US" 
-                    checked={locale === 'en-US'}
-                    onChange={() => handleLanguageChange('en-US')}
-                    className="accent-[#00F5FF]"
-                  />
-                  <span>English</span>
-                </label>
-              </div>
-            </div>
-          </motion.div>
-
-          {/* Button Animation */}
-          <motion.div 
-            whileHover={{ scale: 1.02 }}
-            className={cn(
-              "p-6 rounded-xl bg-[#1E1E1E]/80 backdrop-blur-sm",
-              "border border-[#00F5FF]/20 hover:border-[#00F5FF]/40",
-              "transition-all duration-300"
-            )}
-          >
-            <div className="space-y-4">
-              <div>
-                <h3 className="font-orbitron text-lg text-[#00FF9D]">{t('common.buttonAnimation')}</h3>
-                <p className="text-gray-400">{t('common.chooseButtonBehavior')}</p>
-              </div>
-              <div className="flex flex-col gap-3">
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input 
-                    type="radio" 
-                    name="buttonAnimation" 
-                    value="move" 
-                    checked={settings.buttonAnimation === 'move'}
-                    onChange={() => handleButtonAnimationChange('move')}
-                    className="accent-[#00F5FF]"
-                  />
-                  <span>{t('common.moveButton')}</span>
-                </label>
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input 
-                    type="radio" 
-                    name="buttonAnimation" 
-                    value="hide" 
-                    checked={settings.buttonAnimation === 'hide'}
-                    onChange={() => handleButtonAnimationChange('hide')}
-                    className="accent-[#00F5FF]"
-                  />
-                  <span>{t('common.hideButton')}</span>
-                </label>
-              </div>
-            </div>
-          </motion.div>
-
-          {/* Easing Type */}
-          <motion.div 
-            whileHover={{ scale: 1.02 }}
-            className={cn(
-              "p-6 rounded-xl bg-[#1E1E1E]/80 backdrop-blur-sm",
-              "border border-[#00F5FF]/20 hover:border-[#00F5FF]/40",
-              "transition-all duration-300"
-            )}
-          >
-            <div className="space-y-4">
-              <div>
-                <h3 className="font-orbitron text-lg text-[#00FF9D]">{t('common.easingType')}</h3>
-                <p className="text-gray-400">{t('common.chooseEasingType')}</p>
-              </div>
-              <div className="flex flex-col gap-3">
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input 
-                    type="radio" 
-                    name="easingType" 
-                    value="linear" 
-                    checked={settings.easingType === 'linear'}
-                    onChange={() => handleEasingTypeChange('linear')}
-                    className="accent-[#00F5FF]"
-                  />
-                  <span>{t('common.linear')}</span>
-                </label>
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input 
-                    type="radio" 
-                    name="easingType" 
-                    value="quadratic" 
-                    checked={settings.easingType === 'quadratic'}
-                    onChange={() => handleEasingTypeChange('quadratic')}
-                    className="accent-[#00F5FF]"
-                  />
-                  <span>{t('common.quadratic')}</span>
-                </label>
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input 
-                    type="radio" 
-                    name="easingType" 
-                    value="exponential" 
-                    checked={settings.easingType === 'exponential'}
-                    onChange={() => handleEasingTypeChange('exponential')}
-                    className="accent-[#00F5FF]"
-                  />
-                  <span>{t('common.exponential')}</span>
-                </label>
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input 
-                    type="radio" 
-                    name="easingType" 
-                    value="sine" 
-                    checked={settings.easingType === 'sine'}
-                    onChange={() => handleEasingTypeChange('sine')}
-                    className="accent-[#00F5FF]"
-                  />
-                  <span>{t('common.sine')}</span>
-                </label>
-              </div>
-            </div>
-          </motion.div>
-
-          {/* Roll duration setting */}
-          <motion.div 
-            whileHover={{ scale: 1.02 }}
-            className={cn(
-              "p-6 rounded-xl bg-[#1E1E1E]/80 backdrop-blur-sm",
-              "border border-[#00F5FF]/20 hover:border-[#00F5FF]/40",
-              "transition-all duration-300"
-            )}
-          >
-            <div className="space-y-4">
-              <div>
-                <h3 className="font-orbitron text-lg text-[#00FF9D]">{t('common.rollDuration')}</h3>
-                <p className="text-gray-400">{t('common.setRollDuration')}</p>
-              </div>
-              <div className="space-y-2">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[1-9]|10"
-                  value={rollDuration}
-                  onChange={handleDurationChange}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.currentTarget.blur();
-                    }
-                  }}
-                  onBlur={handleDurationBlur}
-                  className={cn(
-                    "w-full px-4 py-2 rounded-lg font-orbitron",
-                    "bg-[#1E1E1E] border border-[#00F5FF]/30",
-                    "focus:outline-none focus:ring-2 focus:ring-[#00F5FF]",
-                    durationError && "border-red-500"
-                  )}
-                />
-                {durationError && (
-                  <p className="text-red-500 text-sm">{durationError}</p>
-                )}
-              </div>
-            </div>
-          </motion.div>
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      className="mx-auto max-w-3xl space-y-7"
+    >
+      <div>
+        <Link to="/" className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-[var(--muted)] transition-colors hover:text-[var(--accent)]">
+          <Icon name="arrow-left" size={17} />
+          {t("common.backToRoller")}
+        </Link>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="eyebrow">{t("common.preferences")}</p>
+            <h1 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">{t("common.settings")}</h1>
+            <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{t("common.settingsDescription")}</p>
+          </div>
+          <span className="hidden h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] sm:flex">
+            <Icon name="settings" size={23} />
+          </span>
         </div>
       </div>
-    </div>
+
+      <div className="space-y-4">
+        <SettingSection icon="globe" title={t("common.language")} description={t("common.chooseLanguage")}>
+          <SegmentedControl<Locale>
+            label={t("common.language")}
+            value={locale}
+            onChange={setLocale}
+            options={[
+              { value: "zh-CN", label: "简体中文", description: "使用中文界面" },
+              { value: "en-US", label: "English", description: "Use the English interface" },
+            ]}
+          />
+        </SettingSection>
+
+        <SettingSection icon="rotate" title={t("common.rollDuration")} description={t("common.setRollDuration")}>
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+            <div className="flex items-center justify-between gap-4">
+              <label htmlFor="roll-duration" className="text-sm font-medium">
+                {t("common.durationValue", { value: settings.rollDuration })}
+              </label>
+              <div className="relative">
+                <input
+                  id="roll-duration"
+                  type="number"
+                  min={1}
+                  max={10}
+                  step={1}
+                  inputMode="numeric"
+                  value={durationInput}
+                  onChange={(event) => {
+                    setDurationInput(event.target.value);
+                    setDurationError(false);
+                  }}
+                  onBlur={() => commitDuration(durationInput)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") event.currentTarget.blur();
+                  }}
+                  aria-invalid={durationError}
+                  aria-describedby={durationError ? "duration-error" : undefined}
+                  className={cn("field w-20 pr-2 text-center", durationError && "border-rose-500")}
+                />
+                <span className="pointer-events-none absolute -right-1 top-1/2 hidden -translate-y-1/2 translate-x-full pl-2 text-xs text-[var(--muted)] sm:inline">
+                  {t("common.seconds")}
+                </span>
+              </div>
+            </div>
+            <input
+              type="range"
+              min={1}
+              max={10}
+              step={1}
+              value={settings.rollDuration}
+              onChange={(event) => updateSettings({ rollDuration: Number(event.target.value) })}
+              className="mt-5 w-full accent-[var(--accent)]"
+              aria-label={t("common.rollDuration")}
+            />
+            <div className="mt-1 flex justify-between text-[11px] text-[var(--muted)]">
+              <span>1s</span>
+              <span>10s</span>
+            </div>
+            {durationError && (
+              <p id="duration-error" className="mt-3 text-xs font-medium text-rose-500">
+                {t("errors.invalidInteger")}
+              </p>
+            )}
+          </div>
+        </SettingSection>
+
+        <SettingSection icon="sparkles" title={t("common.easingType")} description={t("common.chooseEasingType")}>
+          <SegmentedControl<EasingType>
+            label={t("common.easingType")}
+            value={settings.easingType}
+            onChange={(easingType) => updateSettings({ easingType })}
+            options={[
+              { value: "linear", label: t("common.linear"), description: t("common.easingDescriptions.linear") },
+              { value: "quadratic", label: t("common.quadratic"), description: t("common.easingDescriptions.quadratic") },
+              { value: "exponential", label: t("common.exponential"), description: t("common.easingDescriptions.exponential") },
+              { value: "sine", label: t("common.sine"), description: t("common.easingDescriptions.sine") },
+            ]}
+          />
+        </SettingSection>
+
+        <SettingSection icon="layers" title={t("common.buttonAnimation")} description={t("common.chooseButtonBehavior")}>
+          <SegmentedControl<ButtonAnimation>
+            label={t("common.buttonAnimation")}
+            value={settings.buttonAnimation}
+            onChange={(buttonAnimation) => updateSettings({ buttonAnimation })}
+            options={[
+              { value: "move", label: t("common.moveButton"), description: t("common.buttonDescriptions.move") },
+              { value: "hide", label: t("common.hideButton"), description: t("common.buttonDescriptions.hide") },
+            ]}
+          />
+        </SettingSection>
+      </div>
+
+      <div className="flex flex-col-reverse items-stretch justify-between gap-3 border-t border-[var(--border)] pt-5 sm:flex-row sm:items-center">
+        <p className="text-xs text-[var(--muted)]">{t("common.autoSaveNote")}</p>
+        <button type="button" onClick={resetSettings} className="secondary-button">
+          <Icon name="rotate" size={16} />
+          {t("common.resetDefaults")}
+        </button>
+      </div>
+    </motion.div>
   );
 }

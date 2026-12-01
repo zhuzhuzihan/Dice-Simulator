@@ -1,240 +1,146 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import DiceSelector from '@/components/DiceSelector';
-import ResultDisplay from '@/components/ResultDisplay';
-import { cn } from '@/lib/utils';
-import { generateRandomNumber, DEFAULT_SETTINGS, getDiceColor } from '@/lib/diceUtils';
-import { useI18n } from '@/i18n/useI18n';
-
-type DiceType = 4 | 6 | 16 | 20;
+import { useEffect } from "react";
+import { motion } from "framer-motion";
+import { HistoryPanel } from "@/components/HistoryPanel";
+import { ResultDisplay } from "@/components/ResultDisplay";
+import { RollControls } from "@/components/RollControls";
+import { DiceVisual } from "@/components/dice/DiceVisual";
+import { Icon } from "@/components/ui/Icon";
+import { useDiceRoller } from "@/hooks/useDiceRoller";
+import { useI18n } from "@/i18n/useI18n";
+import { getDiceColor } from "@/lib/diceUtils";
 
 export default function Home() {
-  const navigate = useNavigate();
   const { t } = useI18n();
-  
-  const [diceType, setDiceType] = useState<DiceType>(6);
-  const [result, setResult] = useState<number | null>(null);
-  const [history, setHistory] = useState<Record<DiceType, number[]>>(() => ({
-    4: [],
-    6: [],
-    16: [],
-    20: []
-  }));
-  const [isRolling, setIsRolling] = useState(false);
-  const [settings] = useState(() => {
-    const savedSettings = localStorage.getItem('diceSettings');
-    return savedSettings ? JSON.parse(savedSettings) : DEFAULT_SETTINGS;
-  });
+  const {
+    diceType,
+    setDiceType,
+    result,
+    displayValue,
+    history,
+    isRolling,
+    progress,
+    roll,
+    clearHistory,
+  } = useDiceRoller();
 
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [rollingNumbers, setRollingNumbers] = useState<number[]>([]);
-  
-  // 使用 ref 存储动画帧 ID，确保可以正确清理
-  const animationFrameRef = useRef<number | null>(null);
-
-  // 组件卸载时清理动画帧
   useEffect(() => {
-    return () => {
-      if (animationFrameRef.current !== null) {
-        cancelAnimationFrame(animationFrameRef.current);
-      }
-    };
-  }, []);
-
-  const rollDice = useCallback(() => {
-    if (isRolling) return;
-    
-    // 清理之前的动画帧
-    if (animationFrameRef.current !== null) {
-      cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
-    }
-    
-    setIsRolling(true);
-    setResult(null);
-    
-    // 生成动画数字序列
-    const numbers = Array.from({ length: 100 }, () => generateRandomNumber(diceType));
-    setRollingNumbers(numbers);
-    setCurrentIndex(0);
-    
-    const startTime = performance.now();
-    const duration = settings.rollDuration * 1000;
-    let lastFrameTime = startTime;
-    let currentDisplayIndex = 0;
-
-    const animate = (currentTime: number) => {
-      const elapsed = currentTime - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      
-      // 使用缓动函数计算间隔时间 (从 40ms 逐渐增加到 300ms)
-      const easedProgress = getEasedProgress(progress, settings.easingType);
-      const interval = 40 + (260 * easedProgress);
-
-      if (currentTime - lastFrameTime >= interval) {
-        currentDisplayIndex = Math.min(currentDisplayIndex + 1, numbers.length - 1);
-        setCurrentIndex(currentDisplayIndex);
-        lastFrameTime = currentTime;
-      }
-
-      if (progress < 1) {
-        animationFrameRef.current = requestAnimationFrame(animate);
-      } else {
-        // 动画结束，生成最终结果
-        const rollResult = generateRandomNumber(diceType);
-        setResult(rollResult);
-        setHistory(prev => ({
-          ...prev,
-          [diceType]: [rollResult, ...prev[diceType]].slice(0, 5)
-        }));
-        setIsRolling(false);
-        animationFrameRef.current = null;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, button, a")) return;
+      if (event.code === "Space") {
+        event.preventDefault();
+        roll();
       }
     };
 
-    animationFrameRef.current = requestAnimationFrame(animate);
-  }, [isRolling, diceType, settings]);
-
-  // 缓动函数
-  function getEasedProgress(t: number, easingType: string): number {
-    switch (easingType) {
-      case 'quadratic':
-        return t * (2 - t); // Ease Out Quad
-      case 'exponential':
-        return 1 - Math.pow(2, -10 * t); // Ease Out Expo
-      case 'sine':
-        return Math.sin(t * Math.PI / 2); // Ease Out Sine
-      case 'linear':
-      default:
-        return t; // Linear
-    }
-  }
-
-  const diceColor = getDiceColor(diceType);
-  const shouldHideButton = isRolling && settings.buttonAnimation === 'hide';
-  const shouldMoveButton = isRolling && settings.buttonAnimation === 'move';
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [roll]);
 
   return (
-    <div className={cn(
-      "min-h-screen bg-[#121212] text-white",
-      "bg-[url('@/assets/images/grid-pattern.png')] bg-repeat",
-      "relative overflow-hidden"
-    )}>
-      <div className="absolute inset-0 border-4 border-transparent rounded-lg pointer-events-none">
-        <div className="absolute inset-0 rounded-lg shadow-[0_0_20px_5px_rgba(0,245,255,0.3)] mix-blend-screen"></div>
-      </div>
-
-      <div className="container mx-auto px-4 py-8 h-full flex flex-col items-center justify-center">
-        <h1 className="text-4xl font-orbitron mb-8 text-center bg-clip-text text-transparent bg-gradient-to-r from-[#00F5FF] via-[#00FF9D] to-[#FF00F5]">
-          {t('common.diceSimulator')}
-        </h1>
-
-        <div className="flex flex-col items-center gap-8 w-full max-w-3xl">
-          <DiceSelector 
-            diceType={diceType} 
-            setDiceType={setDiceType}
-            disabled={isRolling}
-          />
-
-          <div className="w-full h-64 flex items-center justify-center">
-            <AnimatePresence mode="wait">
-              {isRolling ? (
-                <motion.div
-                  key="rolling"
-                  initial={{ opacity: 0, y: -20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 20 }}
-                  transition={{ duration: 0.2 }}
-                  className="text-8xl font-orbitron font-bold"
-                  style={{ color: diceColor }}
-                >
-                  {rollingNumbers[currentIndex] ?? rollingNumbers[0]}
-                </motion.div>
-              ) : result !== null && (
-                <motion.div
-                  key="result"
-                  initial={{ scale: 0.5, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  className="text-8xl font-orbitron font-bold"
-                  style={{ color: diceColor }}
-                >
-                  {result}
-                </motion.div>
-              )}
-            </AnimatePresence>
+    <div className="space-y-8">
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="flex flex-col justify-between gap-6 md:flex-row md:items-end"
+      >
+        <div>
+          <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">
+            <Icon name="sparkles" size={14} />
+            {t("common.heroEyebrow")}
           </div>
+          <h1 className="max-w-2xl text-4xl font-black tracking-tight sm:text-5xl">
+            {t("common.heroTitle")}
+          </h1>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-[var(--muted)] sm:text-base">
+            {t("common.heroDescription")}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs text-[var(--muted)]">
+          {[t("common.featureRandom"), t("common.featureDice"), t("common.featureLocal")].map((feature) => (
+            <span key={feature} className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
+              {feature}
+            </span>
+          ))}
+        </div>
+      </motion.section>
 
-          <div className="w-full max-w-md space-y-4 relative">
-            <div className="flex justify-between items-center">
-              {!shouldHideButton && (
-                <motion.div
-                  className="flex-1 flex justify-center"
-                  animate={shouldMoveButton ? { x: -150 } : { x: 0 }}
-                  transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                >
-                  <button
-                    onClick={rollDice}
-                    disabled={isRolling}
-                    className={cn(
-                      "px-8 py-4 rounded-full font-orbitron text-xl",
-                      "bg-gradient-to-r from-[#00F5FF] to-[#00FF9D]",
-                      "hover:from-[#00FF9D] hover:to-[#FF00F5]",
-                      "transition-all duration-300 hover:scale-105",
-                      "active:scale-95 active:shadow-inner",
-                      "disabled:opacity-50 disabled:cursor-not-allowed",
-                      "relative overflow-hidden flex items-center justify-center gap-2"
-                    )}
-                  >
-                    {isRolling ? (
-                      <>
-                        <motion.div
-                          animate={{ rotate: 360 }}
-                          transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                          className="text-xl"
-                        >
-                          <i className="fas fa-spinner"></i>
-                        </motion.div>
-                        {t('common.rolling')}
-                      </>
-                    ) : t('common.rollDice')}
-                    <span className="absolute inset-0 rounded-full shadow-[0_0_15px_5px_rgba(0,245,255,0.5)] animate-pulse"></span>
-                  </button>
-                </motion.div>
-              )}
-              
-              <button 
-                onClick={() => navigate('/settings')}
-                className="p-3 text-[#00F5FF] hover:text-[#00FF9D] transition-colors"
-              >
-                <i className="fas fa-cog text-xl"></i>
-              </button>
+      <div className="grid items-start gap-5 lg:grid-cols-12">
+        <motion.section
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.05 }}
+          className="panel relative overflow-hidden lg:col-span-7"
+          aria-labelledby="dice-stage-title"
+        >
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-gradient-to-b from-[var(--accent-soft)] to-transparent" />
+          <div className="relative flex min-h-[30rem] flex-col p-5 sm:min-h-[34rem] sm:p-7">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="eyebrow">{t("common.livePreview")}</p>
+                <h2 id="dice-stage-title" className="section-title">
+                  {t(`diceTypes.d${diceType}`)}
+                </h2>
+              </div>
+              <span className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--muted)]">
+                {t("common.sides", { count: diceType })}
+              </span>
             </div>
-  
-            {isRolling && (
-              <motion.div 
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3 }}
-                className="w-full bg-gray-800 rounded-full h-2.5"
-              >
-                <motion.div 
-                  className="h-2.5 rounded-full bg-gradient-to-r from-[#00F5FF] to-[#FF00F5]"
-                  initial={{ width: 0 }}
-                  animate={{ width: "100%" }}
-                  transition={{ duration: settings.rollDuration, ease: "linear" }}
-                />
-              </motion.div>
-            )}
-          </div>
 
-          <ResultDisplay 
-            result={result}
-            history={history}
-            diceType={diceType}
-          />
+            <div className="flex flex-1 flex-col items-center justify-center gap-5 py-8">
+              <DiceVisual diceType={diceType} value={displayValue} isRolling={isRolling} />
+              <ResultDisplay result={result} isRolling={isRolling} />
+              <p className="min-h-5 text-center text-sm text-[var(--muted)]" aria-live="polite">
+                {isRolling
+                  ? t("common.rollingMessage")
+                  : result !== null
+                    ? t("common.resultMessage", { dice: `D${diceType}`, result })
+                    : t("common.readyMessage")}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 border-t border-[var(--border)] pt-4 text-xs text-[var(--muted)]">
+              <span className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: getDiceColor(diceType) }} />
+                {t("common.currentDie", { dice: `D${diceType}` })}
+              </span>
+              <span>{t("common.range", { min: 1, max: diceType })}</span>
+            </div>
+          </div>
+        </motion.section>
+
+        <div className="space-y-5 lg:col-span-5">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.1 }}
+          >
+            <RollControls
+              diceType={diceType}
+              onDiceTypeChange={setDiceType}
+              isRolling={isRolling}
+              progress={progress}
+              onRoll={roll}
+            />
+          </motion.div>
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.15 }}
+          >
+            <HistoryPanel history={history} diceType={diceType} onClear={clearHistory} />
+          </motion.div>
         </div>
       </div>
+
+      <footer className="flex flex-col items-center justify-between gap-2 border-t border-[var(--border)] pt-5 text-xs text-[var(--muted)] sm:flex-row">
+        <span>{t("common.footerTagline")}</span>
+        <span className="flex items-center gap-1.5">
+          <Icon name="keyboard" size={13} />
+          {t("common.keyboardHint")}
+        </span>
+      </footer>
     </div>
   );
 }

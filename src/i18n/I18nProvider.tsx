@@ -1,66 +1,83 @@
-import { createContext, useState, useEffect, ReactNode } from 'react';
-import zhCN from '@/i18n/locales/zh-CN';
-import enUS from '@/i18n/locales/en-US';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import zhCN from "@/i18n/locales/zh-CN";
+import enUS from "@/i18n/locales/en-US";
 
-type Locale = 'zh-CN' | 'en-US';
+export type Locale = "zh-CN" | "en-US";
 
-interface I18nContextType {
+type TranslationTree = { [key: string]: string | TranslationTree };
+type TranslationParams = Record<string, string | number>;
+
+interface I18nContextValue {
   locale: Locale;
   setLocale: (locale: Locale) => void;
-  t: (key: string) => string;
+  t: (key: string, params?: TranslationParams) => string;
 }
 
-export const I18nContext = createContext<I18nContextType>({
-  locale: 'en-US',
-  setLocale: () => {},
-  t: () => ''
-});
+export const I18nContext = createContext<I18nContextValue | null>(null);
 
-const translationsMap = {
-  'zh-CN': zhCN,
-  'en-US': enUS
+const translations: Record<Locale, TranslationTree> = {
+  "zh-CN": zhCN,
+  "en-US": enUS,
 };
 
+function resolveTranslation(tree: TranslationTree, key: string): string | undefined {
+  let current: string | TranslationTree | undefined = tree;
+  for (const segment of key.split(".")) {
+    if (!current || typeof current === "string") return undefined;
+    current = current[segment];
+  }
+  return typeof current === "string" ? current : undefined;
+}
+
+function getInitialLocale(): Locale {
+  try {
+    const saved = localStorage.getItem("locale");
+    if (saved === "zh-CN" || saved === "en-US") return saved;
+  } catch {
+    // Fall through to the browser language.
+  }
+  return navigator.language.toLowerCase().startsWith("zh") ? "zh-CN" : "en-US";
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<Locale>(() => {
-    const savedLocale = localStorage.getItem('locale') as Locale;
-    if (savedLocale) return savedLocale;
-    
-    const browserLang = navigator.language;
-    return browserLang.startsWith('zh') ? 'zh-CN' : 'en-US';
-  });
+  const [locale, setLocale] = useState<Locale>(getInitialLocale);
 
   useEffect(() => {
-    localStorage.setItem('locale', locale);
+    document.documentElement.lang = locale;
+    try {
+      localStorage.setItem("locale", locale);
+    } catch {
+      // Language still works for the current session when storage is unavailable.
+    }
   }, [locale]);
 
-  const t = (key: string): string => {
-    const keys = key.split('.');
-    let value: any = translationsMap[locale];
-    
-    for (const k of keys) {
-      value = value?.[k];
-      if (value === undefined) {
-        // Fallback to English if translation is missing
-        const enValue = translationsMap['en-US'];
-        let fallbackValue: any = enValue;
-        for (const k of keys) {
-          fallbackValue = fallbackValue?.[k];
-          if (fallbackValue === undefined) {
-            console.warn(`Missing translation for key: ${key}`);
-            return key;
-          }
-        }
-        return fallbackValue || key;
-      }
-    }
-    
-    return value || key;
-  };
+  const t = useCallback(
+    (key: string, params?: TranslationParams) => {
+      const template = resolveTranslation(translations[locale], key) ?? resolveTranslation(translations["en-US"], key) ?? key;
+      if (!params) return template;
 
-  return (
-    <I18nContext.Provider value={{ locale, setLocale, t }}>
-      {children}
-    </I18nContext.Provider>
+      return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+        params[name] === undefined ? match : String(params[name]),
+      );
+    },
+    [locale],
   );
+
+  const value = useMemo(() => ({ locale, setLocale, t }), [locale, t]);
+
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+}
+
+export function useI18n() {
+  const context = useContext(I18nContext);
+  if (!context) throw new Error("useI18n must be used inside I18nProvider");
+  return context;
 }

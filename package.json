@@ -1,12 +1,13 @@
 {
-  "name": "project_template_react",
+  "name": "dice-simulator",
   "private": true,
-  "version": "0.0.1",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev:client": "vite --host --port 3000",
     "dev": "pnpm dev:client",
-    "build": "rm -rf dist && vite build && zip -r dice-simulator.zip dist",
+    "typecheck": "tsc --noEmit",
+    "build": "rm -rf dist && vite build",
     "preview": "vite preview --port 4173"
   },
   "dependencies": {
@@ -15,11 +16,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.3.0",
-    "recharts": "^2.15.1",
-    "sonner": "^2.0.2",
-    "tailwind-merge": "^3.0.2",
-    "use-sound": "^4.0.1",
-    "zod": "^3.24.2"
+    "tailwind-merge": "^3.0.2"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",
